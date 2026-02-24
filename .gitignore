@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# Environment
+.env
+.env.local
+
+# Node
+node_modules/
+ReceiptsAI/ios/Pods/
+ReceiptsAI/ios/build/
+ReceiptsAI/android/build/
+ReceiptsAI/android/app/build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Claude
+.claude/
