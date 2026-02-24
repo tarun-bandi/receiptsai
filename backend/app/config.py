@@ -21,11 +21,10 @@ class Settings(BaseSettings):
     square_environment: str = "sandbox"
     square_webhook_signature_key: str = ""
 
-    # AWS S3
-    aws_region: str = "us-east-1"
-    aws_access_key_id: str | None = None
-    aws_secret_access_key: str | None = None
-    s3_bucket_name: str = "nfcreceiptsai"
+    # Supabase Storage
+    supabase_url: str = ""
+    supabase_service_key: str = ""
+    supabase_storage_bucket: str = "receipts"
 
     # App
     app_base_url: str = "https://receiptsai.app"

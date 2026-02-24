@@ -13,6 +13,7 @@ import {
   useCodeScanner,
 } from 'react-native-vision-camera';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import { RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Scanner'>;
@@ -33,6 +34,7 @@ export default function ScannerScreen({ navigation }: Props) {
     (token: string) => {
       if (scanned) return;
       setScanned(true);
+      ReactNativeHapticFeedback.trigger('notificationSuccess');
       navigation.replace('ReceiptDetail', { token });
     },
     [scanned, navigation],

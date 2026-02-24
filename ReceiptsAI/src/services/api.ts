@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TokenResponse, Receipt, ReceiptListResponse, User } from '../types';
 
 const API_BASE_URL = __DEV__
-  ? 'http://localhost:8000'
+  ? 'https://cornelius-boggish-scrappily.ngrok-free.dev'
   : 'https://api.receiptsai.app';
 
 const api = axios.create({

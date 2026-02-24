@@ -80,9 +80,10 @@ export default function ReceiptListScreen() {
         }
         ListEmptyComponent={
           <View style={styles.empty}>
+            <Text style={styles.emptyIcon}>&#128463;</Text>
             <Text style={styles.emptyTitle}>No receipts yet</Text>
             <Text style={styles.emptySubtitle}>
-              Scan a QR code at checkout to save your first receipt
+              Scan a QR code at checkout to save your first digital receipt
             </Text>
           </View>
         }
@@ -159,6 +160,10 @@ const styles = StyleSheet.create({
   empty: {
     alignItems: 'center',
     paddingTop: 80,
+  },
+  emptyIcon: {
+    fontSize: 48,
+    marginBottom: 16,
   },
   emptyTitle: {
     fontSize: 20,

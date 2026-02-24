@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Linking,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -117,6 +118,20 @@ export default function ReceiptDetailScreen({ route, navigation }: Props) {
           ) : (
             <Text style={styles.claimText}>Save to My Receipts</Text>
           )}
+        </TouchableOpacity>
+      )}
+
+      {receipt.pdf_s3_key && (
+        <TouchableOpacity
+          style={styles.pdfButton}
+          onPress={() => {
+            const baseUrl = __DEV__
+              ? 'https://cornelius-boggish-scrappily.ngrok-free.dev'
+              : 'https://api.receiptsai.app';
+            Linking.openURL(`${baseUrl}/api/receipts/${receipt.id}/pdf`);
+          }}
+        >
+          <Text style={styles.pdfButtonText}>Download PDF</Text>
         </TouchableOpacity>
       )}
     </ScrollView>
@@ -265,6 +280,21 @@ const styles = StyleSheet.create({
   },
   claimText: {
     color: '#fff',
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  pdfButton: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  pdfButtonText: {
+    color: '#1a1a2e',
     fontSize: 17,
     fontWeight: '600',
   },

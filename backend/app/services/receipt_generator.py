@@ -1,7 +1,7 @@
 import os
 import tempfile
 
-import boto3
+import httpx
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -11,30 +11,18 @@ from app.config import get_settings
 
 
 class ReceiptPDFGenerator:
-    """Generates receipt PDFs and uploads them to S3."""
+    """Generates receipt PDFs and uploads them to Supabase Storage."""
 
     def __init__(self):
         settings = get_settings()
-        self.bucket_name = settings.s3_bucket_name
+        self.supabase_url = settings.supabase_url
+        self.supabase_key = settings.supabase_service_key
+        self.bucket = settings.supabase_storage_bucket
         self.styles = getSampleStyleSheet()
-
-        # Use explicit credentials when provided, otherwise fall back to IAM role
-        if settings.aws_access_key_id and settings.aws_secret_access_key:
-            self.s3_client = boto3.client(
-                "s3",
-                region_name=settings.aws_region,
-                aws_access_key_id=settings.aws_access_key_id,
-                aws_secret_access_key=settings.aws_secret_access_key,
-            )
-        else:
-            self.s3_client = boto3.client(
-                "s3",
-                region_name=settings.aws_region,
-            )
 
     def generate_and_upload(self, receipt, line_items) -> str:
         """
-        Generate a PDF receipt and upload it to S3.
+        Generate a PDF receipt and upload it to Supabase Storage.
 
         Args:
             receipt: SQLAlchemy Receipt model with fields merchant_name,
@@ -44,21 +32,47 @@ class ReceiptPDFGenerator:
                         name, quantity, unit_price_cents, total_cents.
 
         Returns:
-            The S3 key where the PDF was uploaded.
+            The storage path where the PDF was uploaded.
         """
-        s3_key = f"receipts/{receipt.token}.pdf"
+        storage_path = f"receipts/{receipt.token}.pdf"
 
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
             tmp_path = tmp.name
 
         try:
             self._build_pdf(tmp_path, receipt, line_items)
-            self.s3_client.upload_file(tmp_path, self.bucket_name, s3_key)
+            self._upload_to_supabase(tmp_path, storage_path)
         finally:
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
 
-        return s3_key
+        return storage_path
+
+    def _upload_to_supabase(self, file_path: str, storage_path: str):
+        """Upload a file to Supabase Storage."""
+        url = f"{self.supabase_url}/storage/v1/object/{self.bucket}/{storage_path}"
+        with open(file_path, "rb") as f:
+            response = httpx.post(
+                url,
+                headers={
+                    "Authorization": f"Bearer {self.supabase_key}",
+                    "apikey": self.supabase_key,
+                    "Content-Type": "application/pdf",
+                },
+                content=f.read(),
+            )
+            # 200 = created, 409 = already exists (upsert)
+            if response.status_code == 409:
+                response = httpx.put(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {self.supabase_key}",
+                        "apikey": self.supabase_key,
+                        "Content-Type": "application/pdf",
+                    },
+                    content=open(file_path, "rb").read(),
+                )
+            response.raise_for_status()
 
     # ------------------------------------------------------------------
     # Internal helpers

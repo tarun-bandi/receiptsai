@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,11 +6,14 @@ import {
   StyleSheet,
   SafeAreaView,
   Alert,
+  Switch,
+  Linking,
 } from 'react-native';
 import { useAuthStore } from '../store/authStore';
 
 export default function SettingsScreen() {
   const { user, logout } = useAuthStore();
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -33,17 +36,28 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <TouchableOpacity style={styles.row}>
+          <View style={styles.row}>
             <Text style={styles.rowText}>Notifications</Text>
-            <Text style={styles.rowArrow}>{'>'}</Text>
-          </TouchableOpacity>
+            <Switch
+              value={notificationsEnabled}
+              onValueChange={setNotificationsEnabled}
+              trackColor={{ false: '#e0e0e0', true: '#4a6cf7' }}
+              thumbColor="#fff"
+            />
+          </View>
           <View style={styles.rowDivider} />
-          <TouchableOpacity style={styles.row}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => Linking.openURL('https://receiptsai.app/privacy')}
+          >
             <Text style={styles.rowText}>Privacy Policy</Text>
             <Text style={styles.rowArrow}>{'>'}</Text>
           </TouchableOpacity>
           <View style={styles.rowDivider} />
-          <TouchableOpacity style={styles.row}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => Linking.openURL('https://receiptsai.app/terms')}
+          >
             <Text style={styles.rowText}>Terms of Service</Text>
             <Text style={styles.rowArrow}>{'>'}</Text>
           </TouchableOpacity>

@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { appleAuth, AppleButton } from '@invertase/react-native-apple-authentication';
 import { RootStackParamList } from '../types';
 import { useAuthStore } from '../store/authStore';
 
@@ -24,7 +25,28 @@ export default function WelcomeScreen({ navigation }: Props) {
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, register } = useAuthStore();
+  const { login, register, appleSignIn } = useAuthStore();
+
+  const handleAppleSignIn = async () => {
+    try {
+      const appleAuthRequestResponse = await appleAuth.performRequest({
+        requestedOperation: appleAuth.Operation.LOGIN,
+        requestedScopes: [appleAuth.Scope.FULL_NAME, appleAuth.Scope.EMAIL],
+      });
+      const { identityToken, fullName } = appleAuthRequestResponse;
+      if (!identityToken) {
+        Alert.alert('Error', 'Apple Sign-In failed. No identity token received.');
+        return;
+      }
+      const displayNameParts = [fullName?.givenName, fullName?.familyName].filter(Boolean);
+      const name = displayNameParts.length > 0 ? displayNameParts.join(' ') : undefined;
+      await appleSignIn(identityToken, name);
+    } catch (error: any) {
+      if (error.code !== appleAuth.Error.CANCELED) {
+        Alert.alert('Error', 'Apple Sign-In failed. Please try again.');
+      }
+    }
+  };
 
   const handleSubmit = async () => {
     if (!email.trim() || !password.trim()) {
@@ -112,6 +134,19 @@ export default function WelcomeScreen({ navigation }: Props) {
                 : 'Already have an account? Sign In'}
             </Text>
           </TouchableOpacity>
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <AppleButton
+            buttonStyle={AppleButton.Style.BLACK}
+            buttonType={AppleButton.Type.SIGN_IN}
+            style={styles.appleButton}
+            onPress={handleAppleSignIn}
+          />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -179,5 +214,24 @@ const styles = StyleSheet.create({
   switchText: {
     color: '#4a6cf7',
     fontSize: 15,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 8,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e0e0e0',
+  },
+  dividerText: {
+    color: '#999',
+    fontSize: 14,
+    marginHorizontal: 16,
+  },
+  appleButton: {
+    width: '100%',
+    height: 52,
   },
 });

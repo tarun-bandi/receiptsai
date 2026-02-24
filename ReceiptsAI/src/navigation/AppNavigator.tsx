@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { RootStackParamList, MainTabParamList } from '../types';
 import { useAuthStore } from '../store/authStore';
 
@@ -47,6 +48,9 @@ function MainTabs() {
         options={{
           title: 'Receipts',
           tabBarLabel: 'Receipts',
+          tabBarIcon: ({ color, size }) => (
+            <Icon name="receipt-outline" size={size} color={color} />
+          ),
         }}
       />
       <Tab.Screen
@@ -55,6 +59,9 @@ function MainTabs() {
         options={{
           title: 'Settings',
           tabBarLabel: 'Settings',
+          tabBarIcon: ({ color, size }) => (
+            <Icon name="settings-outline" size={size} color={color} />
+          ),
         }}
       />
     </Tab.Navigator>

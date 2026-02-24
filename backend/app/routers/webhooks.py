@@ -20,18 +20,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 
 
-def _verify_signature(body: bytes, signature: str | None, key: str) -> bool:
-    """Verify Square webhook signature using HMAC-SHA256."""
+def _verify_signature(body: bytes, signature: str | None, key: str, notification_url: str) -> bool:
+    """Verify Square webhook signature using HMAC-SHA256.
+
+    Square computes: Base64(HMAC-SHA256(signature_key, notification_url + body))
+    """
     if not key:
         logger.warning("Square webhook signature key not configured, skipping verification")
         return True
     if not signature:
         return False
-    expected = hmac.new(
-        key.encode("utf-8"),
-        body,
-        hashlib.sha256,
-    ).hexdigest()
+    import base64
+    payload = notification_url.encode("utf-8") + body
+    expected = base64.b64encode(
+        hmac.new(
+            key.encode("utf-8"),
+            payload,
+            hashlib.sha256,
+        ).digest()
+    ).decode("utf-8")
     return hmac.compare_digest(expected, signature)
 
 
@@ -46,7 +53,8 @@ async def square_webhook(
     body = await request.body()
     signature = request.headers.get("x-square-hmacsha256-signature")
 
-    if not _verify_signature(body, signature, settings.square_webhook_signature_key):
+    notification_url = str(request.url)
+    if not _verify_signature(body, signature, settings.square_webhook_signature_key, notification_url):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid webhook signature",
