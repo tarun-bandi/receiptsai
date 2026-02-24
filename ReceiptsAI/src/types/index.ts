@@ -17,6 +17,7 @@ export interface Receipt {
   id: string;
   token: string;
   merchant_name: string;
+  provider: string;
   amount_cents: number;
   tax_cents: number;
   tip_cents: number;

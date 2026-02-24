@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -34,16 +34,22 @@ class User(Base):
 
 class Merchant(Base):
     __tablename__ = "merchants"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_merchant_id", name="uq_merchants_provider_merchant"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    square_merchant_id: Mapped[str] = mapped_column(
-        String, unique=True, index=True, nullable=False
+    provider: Mapped[str] = mapped_column(
+        String, nullable=False, server_default="square"
+    )
+    provider_merchant_id: Mapped[str] = mapped_column(
+        String, index=True, nullable=False
     )
     business_name: Mapped[str] = mapped_column(String, nullable=False)
-    square_access_token: Mapped[str] = mapped_column(String, nullable=False)
-    square_refresh_token: Mapped[str | None] = mapped_column(String, nullable=True)
+    provider_access_token: Mapped[str] = mapped_column(String, nullable=False)
+    provider_refresh_token: Mapped[str | None] = mapped_column(String, nullable=True)
     token_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -71,7 +77,7 @@ class MerchantLocation(Base):
     merchant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("merchants.id"), nullable=False
     )
-    square_location_id: Mapped[str] = mapped_column(
+    provider_location_id: Mapped[str] = mapped_column(
         String, index=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -96,7 +102,7 @@ class TerminalDevice(Base):
     location_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("merchant_locations.id"), nullable=True
     )
-    square_device_id: Mapped[str] = mapped_column(
+    provider_device_id: Mapped[str] = mapped_column(
         String, index=True, nullable=False
     )
     name: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -112,6 +118,9 @@ class TerminalDevice(Base):
 
 class Receipt(Base):
     __tablename__ = "receipts"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_payment_id", name="uq_receipts_provider_payment"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -125,8 +134,11 @@ class Receipt(Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
-    square_payment_id: Mapped[str] = mapped_column(
-        String, unique=True, index=True, nullable=False
+    provider: Mapped[str] = mapped_column(
+        String, nullable=False, server_default="square"
+    )
+    provider_payment_id: Mapped[str] = mapped_column(
+        String, index=True, nullable=False
     )
     amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     tax_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

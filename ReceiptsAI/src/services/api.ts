@@ -1,10 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TokenResponse, Receipt, ReceiptListResponse, User } from '../types';
-
-const API_BASE_URL = __DEV__
-  ? 'https://cornelius-boggish-scrappily.ngrok-free.dev'
-  : 'https://api.receiptsai.app';
+import { API_BASE_URL } from '../config';
 
 const api = axios.create({
   baseURL: API_BASE_URL,

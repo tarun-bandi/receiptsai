@@ -21,10 +21,22 @@ class Settings(BaseSettings):
     square_environment: str = "sandbox"
     square_webhook_signature_key: str = ""
 
+    # Stripe (future)
+    # stripe_api_key: str = ""
+    # stripe_webhook_secret: str = ""
+
+    # Clover (future)
+    # clover_app_id: str = ""
+    # clover_app_secret: str = ""
+    # clover_webhook_secret: str = ""
+
     # Supabase Storage
     supabase_url: str = ""
     supabase_service_key: str = ""
     supabase_storage_bucket: str = "receipts"
+
+    # Apple Sign-In
+    apple_bundle_id: str = "com.receiptsai.app"
 
     # App
     app_base_url: str = "https://receiptsai.app"

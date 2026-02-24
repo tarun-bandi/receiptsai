@@ -1,13 +1,13 @@
 #!/bin/bash
 # ReceiptsAI Demo Script
-# Creates a payment → webhook fires → receipt created → opens in browser
+# Creates a payment -> webhook fires -> receipt created -> opens in browser
 #
 # Prerequisites:
 #   1. docker compose up -d (postgres + redis)
 #   2. uvicorn app.main:app --reload (backend)
 #   3. ngrok http 8000
 #   4. Square webhook URL set to {ngrok_url}/api/webhooks/square
-#   5. OAuth completed: visit {ngrok_url}/merchants → Connect with Square
+#   5. OAuth completed: visit {ngrok_url}/merchants?provider=square -> Connect with Square
 
 set -euo pipefail
 
@@ -35,17 +35,17 @@ fi
 echo "  Backend:   ${BACKEND_URL} ✓"
 
 # --- Read merchant credentials from DB ---
-SQUARE_TOKEN=$(psql -d receiptsai -t -A -c "SELECT square_access_token FROM merchants LIMIT 1;" 2>/dev/null | tr -d '[:space:]')
+SQUARE_TOKEN=$(psql -d receiptsai -t -A -c "SELECT provider_access_token FROM merchants WHERE provider='square' LIMIT 1;" 2>/dev/null | tr -d '[:space:]')
 if [ -z "$SQUARE_TOKEN" ]; then
   echo ""
   echo "ERROR: No merchant found in database."
-  echo "Complete OAuth first: open ${NGROK_URL}/merchants in your browser"
-  echo "  → Click 'Connect with Square' and authorize the app."
+  echo "Complete OAuth first: open ${NGROK_URL}/merchants?provider=square in your browser"
+  echo "  -> Click 'Connect with Square' and authorize the app."
   exit 1
 fi
 echo "  Merchant:  found ✓"
 
-LOCATION_ID=$(psql -d receiptsai -t -A -c "SELECT square_location_id FROM merchant_locations LIMIT 1;" 2>/dev/null | tr -d '[:space:]')
+LOCATION_ID=$(psql -d receiptsai -t -A -c "SELECT provider_location_id FROM merchant_locations LIMIT 1;" 2>/dev/null | tr -d '[:space:]')
 if [ -z "$LOCATION_ID" ]; then
   echo ""
   echo "ERROR: No location found in database."
@@ -95,7 +95,7 @@ for i in {1..20}; do
   sleep 1
   printf "."
 
-  RECEIPT_TOKEN=$(curl -s "${BACKEND_URL}/api/receipts/payment/${PAYMENT_ID}" 2>/dev/null | \
+  RECEIPT_TOKEN=$(curl -s "${BACKEND_URL}/api/receipts/payment/square/${PAYMENT_ID}" 2>/dev/null | \
     python3 -c "import sys,json; print(json.loads(sys.stdin.read()).get('token',''))" 2>/dev/null || true)
 
   if [ -n "$RECEIPT_TOKEN" ] && [ "$RECEIPT_TOKEN" != "" ]; then
@@ -108,7 +108,7 @@ echo ""
 
 if [ -z "$RECEIPT_TOKEN" ] || [ "$RECEIPT_TOKEN" = "" ]; then
   echo "Webhook hasn't arrived yet after 20s. Check backend logs."
-  echo "Manual check: ${BACKEND_URL}/api/receipts/payment/${PAYMENT_ID}"
+  echo "Manual check: ${BACKEND_URL}/api/receipts/payment/square/${PAYMENT_ID}"
   exit 1
 fi
 
@@ -125,6 +125,6 @@ open "$RECEIPT_URL"
 echo ""
 echo "================================================"
 echo "  Demo complete!"
-echo "  Payment: ${AMOUNT_DISPLAY} → Webhook → Receipt → Web"
+echo "  Payment: ${AMOUNT_DISPLAY} -> Webhook -> Receipt -> Web"
 echo "================================================"
 echo ""

@@ -13,6 +13,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { receiptsApi } from '../services/api';
+import { API_BASE_URL } from '../config';
 import { formatCents, formatDateTime, formatCardInfo } from '../utils/format';
 import { useAuthStore } from '../store/authStore';
 
@@ -125,10 +126,7 @@ export default function ReceiptDetailScreen({ route, navigation }: Props) {
         <TouchableOpacity
           style={styles.pdfButton}
           onPress={() => {
-            const baseUrl = __DEV__
-              ? 'https://cornelius-boggish-scrappily.ngrok-free.dev'
-              : 'https://api.receiptsai.app';
-            Linking.openURL(`${baseUrl}/api/receipts/${receipt.id}/pdf`);
+            Linking.openURL(`${API_BASE_URL}/api/receipts/${receipt.id}/pdf`);
           }}
         >
           <Text style={styles.pdfButtonText}>Download PDF</Text>

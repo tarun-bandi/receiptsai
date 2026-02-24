@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,8 +17,8 @@ MERCHANT_PAGE_HTML = """<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReceiptsAI - Merchant Setup</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
+    * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+    body {{
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: #f5f5f7;
       color: #1a1a2e;
@@ -26,34 +26,34 @@ MERCHANT_PAGE_HTML = """<!DOCTYPE html>
       display: flex;
       justify-content: center;
       align-items: center;
-    }
-    .container {
+    }}
+    .container {{
       max-width: 480px;
       padding: 48px 32px;
       text-align: center;
-    }
-    .logo {
+    }}
+    .logo {{
       font-size: 32px;
       font-weight: 800;
       letter-spacing: -1px;
       margin-bottom: 8px;
-    }
-    .subtitle {
+    }}
+    .subtitle {{
       color: #666;
       font-size: 16px;
       margin-bottom: 40px;
-    }
-    .features {
+    }}
+    .features {{
       text-align: left;
       margin-bottom: 40px;
-    }
-    .feature {
+    }}
+    .feature {{
       display: flex;
       align-items: flex-start;
       gap: 12px;
       margin-bottom: 20px;
-    }
-    .feature-icon {
+    }}
+    .feature-icon {{
       width: 40px;
       height: 40px;
       background: #1a1a2e;
@@ -64,10 +64,10 @@ MERCHANT_PAGE_HTML = """<!DOCTYPE html>
       justify-content: center;
       font-size: 18px;
       flex-shrink: 0;
-    }
-    .feature h3 { font-size: 15px; margin-bottom: 2px; }
-    .feature p { font-size: 13px; color: #666; }
-    .connect-btn {
+    }}
+    .feature h3 {{ font-size: 15px; margin-bottom: 2px; }}
+    .feature p {{ font-size: 13px; color: #666; }}
+    .connect-btn {{
       display: inline-block;
       background: #1a1a2e;
       color: #fff;
@@ -77,13 +77,13 @@ MERCHANT_PAGE_HTML = """<!DOCTYPE html>
       font-size: 17px;
       font-weight: 600;
       transition: opacity 0.2s;
-    }
-    .connect-btn:hover { opacity: 0.85; }
-    .note {
+    }}
+    .connect-btn:hover {{ opacity: 0.85; }}
+    .note {{
       font-size: 12px;
       color: #999;
       margin-top: 16px;
-    }
+    }}
   </style>
 </head>
 <body>
@@ -95,7 +95,7 @@ MERCHANT_PAGE_HTML = """<!DOCTYPE html>
       <div class="feature">
         <div class="feature-icon">1</div>
         <div>
-          <h3>Connect your Square account</h3>
+          <h3>Connect your {provider_display} account</h3>
           <p>Authorize ReceiptsAI to read payment data from your terminals.</p>
         </div>
       </div>
@@ -115,18 +115,22 @@ MERCHANT_PAGE_HTML = """<!DOCTYPE html>
       </div>
     </div>
 
-    <a href="{authorize_url}" class="connect-btn">Connect with Square</a>
-    <p class="note">You'll be redirected to Square to approve permissions.</p>
+    <a href="{authorize_url}" class="connect-btn">Connect with {provider_display}</a>
+    <p class="note">You'll be redirected to {provider_display} to approve permissions.</p>
   </div>
 </body>
 </html>"""
 
 
 @router.get("/merchants", response_class=HTMLResponse)
-async def merchant_page():
+async def merchant_page(provider: str = Query(default="square")):
     settings = get_settings()
-    authorize_url = f"{settings.app_base_url}/api/merchants/authorize"
-    return MERCHANT_PAGE_HTML.replace("{authorize_url}", authorize_url)
+    authorize_url = f"{settings.app_base_url}/api/merchants/{provider}/authorize"
+    provider_display = provider.title()
+    html = MERCHANT_PAGE_HTML.replace("{authorize_url}", authorize_url).replace(
+        "{provider_display}", provider_display
+    )
+    return html
 
 
 # Receipt deep link landing page (for users without the app)

@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
-# ── Auth schemas ─────────────────────────────────────────────────────────────
+# -- Auth schemas -------------------------------------------------------------
 
 
 class RegisterRequest(BaseModel):
@@ -27,6 +27,15 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(min_length=8)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
@@ -42,7 +51,7 @@ class UserResponse(BaseModel):
     created_at: datetime
 
 
-# ── Receipt schemas ──────────────────────────────────────────────────────────
+# -- Receipt schemas ----------------------------------------------------------
 
 
 class ReceiptLineItemResponse(BaseModel):
@@ -61,6 +70,7 @@ class ReceiptResponse(BaseModel):
     id: UUID
     token: str
     merchant_name: str
+    provider: str = "square"
     amount_cents: int
     tax_cents: int
     tip_cents: int
@@ -79,7 +89,7 @@ class ReceiptListResponse(BaseModel):
     per_page: int
 
 
-# ── Merchant schemas ─────────────────────────────────────────────────────────
+# -- Merchant schemas ---------------------------------------------------------
 
 
 class MerchantResponse(BaseModel):
@@ -87,14 +97,5 @@ class MerchantResponse(BaseModel):
 
     id: UUID
     business_name: str
-    square_merchant_id: str
-
-
-# ── Webhook schemas ──────────────────────────────────────────────────────────
-
-
-class SquareWebhookPayload(BaseModel):
-    merchant_id: str
-    type: str
-    event_id: str
-    data: dict
+    provider: str = "square"
+    provider_merchant_id: str

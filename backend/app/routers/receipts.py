@@ -74,16 +74,20 @@ async def get_receipt_by_token(
     return receipt
 
 
-@router.get("/payment/{payment_id}", response_model=ReceiptResponse)
+@router.get("/payment/{provider}/{payment_id}", response_model=ReceiptResponse)
 async def get_receipt_by_payment_id(
+    provider: str,
     payment_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    """Look up receipt by Square payment ID. Used by demo script for polling."""
+    """Look up receipt by provider and payment ID. Used by demo script for polling."""
     result = await db.execute(
         select(Receipt)
         .options(selectinload(Receipt.line_items))
-        .where(Receipt.square_payment_id == payment_id)
+        .where(
+            Receipt.provider == provider,
+            Receipt.provider_payment_id == payment_id,
+        )
     )
     receipt = result.scalar_one_or_none()
     if receipt is None:

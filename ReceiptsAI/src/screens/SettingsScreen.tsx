@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,11 +9,25 @@ import {
   Switch,
   Linking,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '../store/authStore';
+
+const NOTIFICATIONS_KEY = 'notifications_enabled';
 
 export default function SettingsScreen() {
   const { user, logout } = useAuthStore();
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(NOTIFICATIONS_KEY).then((val) => {
+      if (val !== null) setNotificationsEnabled(val === 'true');
+    });
+  }, []);
+
+  const handleToggleNotifications = useCallback((value: boolean) => {
+    setNotificationsEnabled(value);
+    AsyncStorage.setItem(NOTIFICATIONS_KEY, String(value));
+  }, []);
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -40,7 +54,7 @@ export default function SettingsScreen() {
             <Text style={styles.rowText}>Notifications</Text>
             <Switch
               value={notificationsEnabled}
-              onValueChange={setNotificationsEnabled}
+              onValueChange={handleToggleNotifications}
               trackColor={{ false: '#e0e0e0', true: '#4a6cf7' }}
               thumbColor="#fff"
             />

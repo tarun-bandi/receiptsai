@@ -6,150 +6,147 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
 from app.db.database import get_db
 from app.models.models import Merchant, MerchantLocation, TerminalDevice
-from app.services import square_oauth
-from app.services.square_client import SquareClient
+from app.redis_client import get_redis
+from app.services.providers import ProviderType, get_provider
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/merchants", tags=["merchants"])
 
-# Simple in-memory state store for OAuth CSRF protection
-_oauth_states: dict[str, bool] = {}
+OAUTH_STATE_TTL = 600  # 10 minutes
 
 
-@router.get("/authorize")
-async def authorize():
-    """Generate state and redirect to Square OAuth URL."""
+@router.get("/{provider}/authorize")
+async def authorize(provider: str):
+    """Generate state and redirect to provider OAuth URL."""
+    try:
+        provider_type = ProviderType(provider)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported provider: {provider}",
+        )
+
+    pos = get_provider(provider_type)
     state = str(uuid.uuid4())
-    _oauth_states[state] = True
-    authorize_url = square_oauth.get_authorize_url(state)
+
+    r = get_redis()
+    await r.set(f"oauth_state:{state}", provider_type.value, ex=OAUTH_STATE_TTL)
+
+    authorize_url = pos.get_authorize_url(state)
     return RedirectResponse(url=authorize_url)
 
 
-@router.get("/callback", response_class=HTMLResponse)
+@router.get("/{provider}/callback", response_class=HTMLResponse)
 async def callback(
+    provider: str,
     code: str = Query(...),
     state: str = Query(...),
     db: AsyncSession = Depends(get_db),
 ):
     """Exchange code for tokens, create/update Merchant, fetch locations and devices."""
-    # Validate state
-    if state not in _oauth_states:
+    try:
+        provider_type = ProviderType(provider)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported provider: {provider}",
+        )
+
+    # Validate state from Redis
+    r = get_redis()
+    stored_provider = await r.get(f"oauth_state:{state}")
+    if stored_provider is None or stored_provider != provider_type.value:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid OAuth state",
         )
-    del _oauth_states[state]
+    await r.delete(f"oauth_state:{state}")
+
+    pos = get_provider(provider_type)
 
     # Exchange code for tokens
     try:
-        token_data = await square_oauth.exchange_code(code)
+        oauth_result = await pos.exchange_code(code)
     except Exception as e:
-        logger.error("Failed to exchange Square OAuth code: %s", e)
+        logger.error("Failed to exchange %s OAuth code: %s", provider, e)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Failed to exchange authorization code with Square",
-        )
-
-    access_token = token_data.get("access_token")
-    refresh_token = token_data.get("refresh_token")
-    merchant_id = token_data.get("merchant_id")
-    expires_at = token_data.get("expires_at")
-
-    if not access_token or not merchant_id:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Invalid token response from Square",
+            detail=f"Failed to exchange authorization code with {provider}",
         )
 
     # Create or update merchant
     result = await db.execute(
-        select(Merchant).where(Merchant.square_merchant_id == merchant_id)
+        select(Merchant).where(
+            Merchant.provider == provider_type.value,
+            Merchant.provider_merchant_id == oauth_result.provider_merchant_id,
+        )
     )
     merchant = result.scalar_one_or_none()
 
     if merchant is None:
         merchant = Merchant(
-            square_merchant_id=merchant_id,
-            business_name=merchant_id,  # Will be updated below
-            square_access_token=access_token,
-            square_refresh_token=refresh_token,
+            provider=provider_type.value,
+            provider_merchant_id=oauth_result.provider_merchant_id,
+            business_name=oauth_result.business_name or oauth_result.provider_merchant_id,
+            provider_access_token=oauth_result.access_token,
+            provider_refresh_token=oauth_result.refresh_token,
+            token_expires_at=oauth_result.expires_at,
         )
         db.add(merchant)
     else:
-        merchant.square_access_token = access_token
-        merchant.square_refresh_token = refresh_token
+        merchant.provider_access_token = oauth_result.access_token
+        merchant.provider_refresh_token = oauth_result.refresh_token
+        if oauth_result.expires_at:
+            merchant.token_expires_at = oauth_result.expires_at
 
     await db.flush()
 
-    # Fetch locations and devices using the Square API
-    client = SquareClient(access_token)
+    # Fetch locations and devices using the provider
     try:
-        # Fetch locations
-        locations_data = await client.list_locations()
-        locations = locations_data.get("locations", [])
+        locations = await pos.list_locations(oauth_result.access_token)
 
-        if locations:
-            # Update business name from first location
-            merchant.business_name = locations[0].get("business_name", merchant_id)
+        # Update business name from first location if not set from OAuth
+        if locations and merchant.business_name == oauth_result.provider_merchant_id:
+            merchant.business_name = locations[0].name
 
         for loc in locations:
-            square_location_id = loc.get("id")
-            if not square_location_id:
-                continue
-
             existing = await db.execute(
                 select(MerchantLocation).where(
-                    MerchantLocation.square_location_id == square_location_id,
+                    MerchantLocation.provider_location_id == loc.provider_location_id,
                     MerchantLocation.merchant_id == merchant.id,
                 )
             )
             if existing.scalar_one_or_none() is None:
-                address_parts = []
-                addr = loc.get("address", {})
-                if addr.get("address_line_1"):
-                    address_parts.append(addr["address_line_1"])
-                if addr.get("locality"):
-                    address_parts.append(addr["locality"])
-                if addr.get("administrative_district_level_1"):
-                    address_parts.append(addr["administrative_district_level_1"])
-
                 location = MerchantLocation(
                     merchant_id=merchant.id,
-                    square_location_id=square_location_id,
-                    name=loc.get("name", "Unknown"),
-                    address=", ".join(address_parts) if address_parts else None,
+                    provider_location_id=loc.provider_location_id,
+                    name=loc.name,
+                    address=loc.address,
                 )
                 db.add(location)
 
         await db.flush()
 
         # Fetch devices
-        devices_data = await client.list_devices()
-        devices = devices_data.get("devices", [])
+        devices = await pos.list_devices(oauth_result.access_token)
 
         for dev in devices:
-            square_device_id = dev.get("id")
-            if not square_device_id:
-                continue
-
             existing = await db.execute(
                 select(TerminalDevice).where(
-                    TerminalDevice.square_device_id == square_device_id,
+                    TerminalDevice.provider_device_id == dev.provider_device_id,
                     TerminalDevice.merchant_id == merchant.id,
                 )
             )
             if existing.scalar_one_or_none() is None:
                 # Try to match device to a location
                 location_id_value = None
-                device_location_id = dev.get("location_id")
-                if device_location_id:
+                if dev.provider_location_id:
                     loc_result = await db.execute(
                         select(MerchantLocation).where(
-                            MerchantLocation.square_location_id == device_location_id,
+                            MerchantLocation.provider_location_id == dev.provider_location_id,
                             MerchantLocation.merchant_id == merchant.id,
                         )
                     )
@@ -160,28 +157,27 @@ async def callback(
                 device = TerminalDevice(
                     merchant_id=merchant.id,
                     location_id=location_id_value,
-                    square_device_id=square_device_id,
-                    name=dev.get("name"),
+                    provider_device_id=dev.provider_device_id,
+                    name=dev.name,
                 )
                 db.add(device)
 
                 # Set first device as default if merchant has none
                 if merchant.default_device_id is None:
-                    merchant.default_device_id = square_device_id
+                    merchant.default_device_id = dev.provider_device_id
 
     except Exception as e:
-        logger.warning("Failed to fetch locations/devices from Square: %s", e)
-    finally:
-        await client.close()
+        logger.warning("Failed to fetch locations/devices from %s: %s", provider, e)
 
+    provider_display = provider.title()
     return HTMLResponse(
-        content="""
+        content=f"""
         <html>
             <head><title>ReceiptsAI - Connected</title></head>
             <body style="font-family: system-ui; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0;">
                 <div style="text-align: center;">
                     <h1>Successfully Connected!</h1>
-                    <p>Your Square account has been linked to ReceiptsAI.</p>
+                    <p>Your {provider_display} account has been linked to ReceiptsAI.</p>
                     <p>You can close this window.</p>
                 </div>
             </body>
